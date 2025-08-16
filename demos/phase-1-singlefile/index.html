@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>RB-338 / TB-303 Clone — Phase 1 Engine</title>
+<style>
+  :root{--bg:#0e0f12;--panel:#17191e;--text:#e8e8ea;--muted:#a8abb3;--accent:#8ae;--border:#2a2d35}
+  html,body{height:100%}
+  body{margin:0;font-family:ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;justify-content:center}
+  .wrap{max-width:980px;width:100%;padding:24px}
+  h1{font-size:18px;margin:0 0 10px;color:var(--text)}
+  .note{color:var(--muted);font-size:13px;margin:6px 0 14px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+  .grid{display:grid;grid-template-columns:repeat(9,1fr);gap:12px}
+  .knob{display:flex;flex-direction:column;align-items:center;font-size:13px}
+  input[type=range]{width:100%}
+  fieldset{border:1px solid var(--border);border-radius:12px;margin:12px 0;padding:12px}
+  legend{padding:0 8px;color:var(--muted)}
+  .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  button{appearance:none;background:#222736;color:#eaf; border:1px solid #3a4052;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+  button[disabled]{opacity:.6;cursor:not-allowed}
+  label{font-size:14px}
+  .small{font-size:12px;color:var(--muted)}
+  .err{color:#ff9c9c}
+  .seq{display:grid;grid-template-columns:80px repeat(16,1fr);gap:8px;margin-top:8px}
+  .seq .hdr{font-size:12px;color:var(--muted);text-align:center}
+  .seq .rowlab{font-size:12px;color:var(--muted);display:flex;align-items:center}
+  .seq .cell{display:flex;justify-content:center}
+  .seq input[type=checkbox]{transform:scale(1.1)}
+  .seq select{width:60px}
+  .playhead{background:#1f2533;border-radius:6px;box-shadow:inset 0 0 0 1px #2a2d35}
+  .diag{margin-top:8px;color:#a8abb3;font-size:12px}
+  .tests{margin-top:10px;padding:10px;border-radius:10px;background:#11151f;border:1px solid #2a2d35}
+  .tests h3{margin:0 0 8px;font-size:13px;color:#b9c2d3}
+  .test-pass{color:#8ff2a3}
+  .test-fail{color:#ff9ca3}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>RB‑338/TB‑303 clone — Phase 1 (core tone)</h1>
+    <div class="note">Click <b>Start Audio</b>, hold the gate, and tweak knobs. Wave 0 = Saw, 1 = Square.</div>
+
+    <div class="panel">
+      <div class="row">
+        <button id="start">Start Audio</button>
+        <button id="panic">Panic</button>
+        <button id="runTests">Run self‑tests</button>
+        <span id="status" class="small"></span>
+      </div>
+
+      <fieldset>
+        <legend>Osc / Note</legend>
+        <div class="row">
+          <label>MIDI note
+            <input id="note" type="range" min="36" max="84" step="1" value="48">
+          </label>
+          <label><input id="gate" type="checkbox" checked> Hold gate</label>
+          <label><input id="accent" type="checkbox"> Accent</label>
+          <label><input id="drone" type="checkbox"> Drone (sustain)</label>
+          <label><input id="autoTrig" type="checkbox" checked> Auto retrig</label>
+          <label>Rate <input id="trigRate" type="range" min="1" max="16" step="1" value="8"></label>
+          <span class="small">Wave: 0 = saw, 1 = square — Keyboard: Z S X D C V G B H N J M , (comma). Space = gate, ↑/↓ change note, R = retrigger</span>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Knobs</legend>
+        <div class="grid">
+          <div class="knob">Cutoff
+            <input id="cutoff" type="range" min="0" max="1" step="0.001" value="0.45">
+          </div>
+          <div class="knob">Reso
+            <input id="res" type="range" min="0" max="1" step="0.001" value="0.35">
+          </div>
+          <div class="knob">Env Mod
+            <input id="env" type="range" min="0" max="1" step="0.001" value="0.55">
+          </div>
+          <div class="knob">Decay
+            <input id="decay" type="range" min="0" max="1" step="0.001" value="0.5">
+          </div>
+          <div class="knob">Tune (st)
+            <input id="tune" type="range" min="-12" max="12" step="0.01" value="0">
+          </div>
+          <div class="knob">Wave
+            <input id="wave" type="range" min="0" max="1" step="0.001" value="0">
+          </div>
+          <div class="knob">Amp
+            <input id="amp" type="range" min="0" max="1" step="0.001" value="0.9">
+          </div>
+          <div class="knob">Slide
+            <input id="slide" type="range" min="0" max="1" step="0.001" value="0.2">
+          </div>
+          <div class="knob">Accent Amt
+            <input id="accentAmt" type="range" min="0" max="1" step="0.001" value="0.6">
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sequencer</legend>
+        <div class="row">
+          <label>BPM
+            <input id="bpm" type="range" min="60" max="180" step="1" value="130" oninput="document.getElementById('bpmVal').textContent=this.value">
+          </label>
+          <span id="bpmVal" class="small">130</span>
+          <button id="play">Play</button>
+          <button id="stop">Stop</button>
+          <label>Gate %
+            <input id="gatePct" type="range" min="10" max="95" step="1" value="66" oninput="this.nextElementSibling.textContent=this.value">
+            <span class="small">66</span>
+          </label>
+          <label>Swing %
+            <input id="swing" type="range" min="0" max="66" step="1" value="0" oninput="this.nextElementSibling.textContent=this.value">
+            <span class="small">0</span>
+          </label>
+          <span class="small">16‑step: per‑step Gate/Accent/Slide/Pitch</span>
+        </div>
+        <div id="seq" class="seq"></div>
+      </fieldset>
+
+      <p class="small">Phase‑1 includes: polyBLEP saw/square, 3‑pole TPT LPF + resonance + soft clip, decay envelopes, knob smoothing. Next: slide + accent + sequencer.
+      <br><span id="error" class="err"></span></p>
+      <div id="diag" class="diag"></div>
+
+      <div class="tests" id="tests">
+        <h3>Runtime self‑tests</h3>
+        <ul id="testList" class="small"></ul>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // ===== Helpers (ES5-friendly) =====
+  function $(q){ return document.querySelector(q); }
+  function midiToHz(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+  function addTestResult(ok, msg){
+    var li=document.createElement('li');
+    li.className = ok ? 'test-pass' : 'test-fail';
+    li.textContent = (ok?'PASS: ':'FAIL: ') + msg;
+    document.getElementById('testList').appendChild(li);
+  }
+  var status = $('#status');
+  var errorEl = $('#error');
+  var diagEl = $('#diag');
+
+  var ctx = null, node = null, analyser = null;
+  var playing=false; // sequencer flag (used by auto-retrig)
+  var kbHandlersBound=false; // prevent double key bindings on reboot
+
+  function logDiag(msg){ diagEl.textContent = msg; }
+
+  // --- Worklet code builder (uses a single template string to avoid stray commas/quotes) ---
+  function buildWorkletCode(){
+    return `
+      class TB303Processor extends AudioWorkletProcessor {
+        static get parameterDescriptors(){
+          return [
+            { name:'cutoff', defaultValue:0.5, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'resonance', defaultValue:0.3, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'envMod', defaultValue:0.5, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'decay', defaultValue:0.5, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'tune', defaultValue:0.0, minValue:-12, maxValue:12, automationRate:'k-rate' },
+            { name:'wave', defaultValue:0.0, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'amp', defaultValue:0.9, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'slide', defaultValue:0.2, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'accentAmt', defaultValue:0.6, minValue:0, maxValue:1, automationRate:'k-rate' },
+            { name:'drone', defaultValue:0.0, minValue:0, maxValue:1, automationRate:'k-rate' }
+          ];
+        }
+        constructor(){
+          super();
+          this.phase=0; this.freqTarget=110; this.freqNow=110;
+          this.gate=0; this.prevGate=0; this.accent=0;
+          this.envAmp=0; this.envFilt=0;
+          this.z1=0; this.z2=0; this.z3=0;
+          this.port.onmessage=(e)=>{
+            const m=e.data||{};
+            if(m.type==='note'){
+              if(typeof m.freq==='number'){
+                this.freqTarget=Math.max(1,m.freq);
+                if(this.gate<=0) this.freqNow=this.freqTarget;
+              }
+              if(typeof m.gate==='number') this.gate=m.gate?1:0;
+              if(typeof m.accent==='number') this.accent=m.accent?1:0;
+            }
+          };
+        }
+        polyBLEP(t,dt){
+          if(t<dt){ t/=dt; return t+t - t*t - 1.0; }
+          else if(t>1.0-dt){ t=(t-1.0)/dt; return t*t + t + t + 1.0; }
+          return 0.0;
+        }
+        cutoffHz(u){
+          const min=60.0,max=8000.0; const shaped=Math.pow(Math.min(Math.max(u,0),1),0.8);
+          return min*Math.pow(max/min,shaped);
+        }
+        process(inputs,outputs,parameters){
+          const outCh=outputs[0]; if(!outCh||outCh.length===0) return true; const out=outCh[0];
+          const sr=sampleRate;
+          const cutoffCtl=(parameters.cutoff?parameters.cutoff[0]:0.5);
+          const resCtl=(parameters.resonance?parameters.resonance[0]:0.3);
+          const envCtl=(parameters.envMod?parameters.envMod[0]:0.5);
+          const decayCtl=(parameters.decay?parameters.decay[0]:0.5);
+          const tuneCtl=(parameters.tune?parameters.tune[0]:0.0);
+          const waveCtl=(parameters.wave?parameters.wave[0]:0.0);
+          const ampCtl=(parameters.amp?parameters.amp[0]:0.9);
+          const slideCtl=(parameters.slide?parameters.slide[0]:0.2);
+          const accAmt=(parameters.accentAmt?parameters.accentAmt[0]:0.6);
+          const drone=(parameters.drone?parameters.drone[0]:0.0);
+          const decaySecA=0.08*Math.pow(25,decayCtl);
+          const decaySecF=0.06*Math.pow(30,decayCtl);
+          const aAmp=Math.exp(-1.0/(decaySecA*sr));
+          const aFil=Math.exp(-1.0/(decaySecF*sr));
+          const tuneMul=Math.pow(2,tuneCtl/12);
+          const tau = (slideCtl<=0.001) ? 0 : (0.02 + 0.13*slideCtl);
+          const aSlide = tau ? Math.exp(-1.0/(tau*sr)) : 0;
+          for(let i=0;i<out.length;i++){
+            let gNow=this.gate;
+            if(this.prevGate<=0 && gNow>0){ this.envAmp=1.0; this.envFilt=1.0; }
+            this.prevGate=gNow;
+            if(drone>=0.5){ gNow=1.0; this.envAmp=1.0; }
+            const targetF=Math.max(1,Math.min(12000,this.freqTarget*tuneMul));
+            if(tau && gNow>0){ this.freqNow = aSlide*this.freqNow + (1.0-aSlide)*targetF; }
+            else { this.freqNow = targetF; }
+            const f=this.freqNow;
+            const dt=f/sr; this.phase+=dt; if(this.phase>=1.0) this.phase-=1.0;
+            let saw=2.0*this.phase-1.0; saw -= this.polyBLEP(this.phase,dt);
+            let square=(this.phase<0.5)?1.0:-1.0; square += this.polyBLEP(this.phase,dt);
+            let p2=this.phase+0.5; if(p2>=1.0) p2-=1.0; square -= this.polyBLEP(p2,dt);
+            const osc=(1.0-waveCtl)*saw + waveCtl*square;
+            this.envAmp *= aAmp; this.envFilt *= aFil;
+            const envCtlEff = envCtl * (1.0 + 0.8*accAmt*this.accent);
+            let fc=this.cutoffHz(cutoffCtl);
+            const envPushHz=this.cutoffHz(Math.min(1,cutoffCtl + envCtlEff*this.envFilt)) - fc;
+            fc=Math.min(0.45*sr, fc + envPushHz);
+            const g=Math.tan(Math.PI*fc/sr);
+            const k=resCtl*2.4;
+            const x=osc - k*this.z3;
+            const v1=(x - this.z1)*(g/(1.0+g)); const y1=v1 + this.z1; this.z1=y1 + v1;
+            const v2=(y1 - this.z2)*(g/(1.0+g)); const y2=v2 + this.z2; this.z2=y2 + v2;
+            const v3=(y2 - this.z3)*(g/(1.0+g)); const y3=v3 + this.z3; this.z3=y3 + v3;
+            const driveBase=1.6*(1.0 + 0.4*accAmt*this.accent);
+            const y=Math.tanh(driveBase*y3)/Math.tanh(driveBase);
+            const vcaAcc = 1.0 + 0.8*accAmt*this.accent;
+            out[i]= ampCtl * vcaAcc * y * this.envAmp * gNow;
+          }
+          if(Math.abs(this.z1)<1e-12){ this.z1=0; this.z2=0; this.z3=0; }
+          return true;
+        }
+      }
+      registerProcessor('tb303-processor', TB303Processor);
+    `;
+  }
+
+  function boot(){
+    try{
+      if(!window.AudioWorkletNode){
+        addTestResult(false,'AudioWorklet not supported');
+        throw new Error('AudioWorklet not supported in this preview. Try Chrome/Edge desktop.');
+      }
+      ctx = new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch(e){} }
+
+      // --- Inline Worklet module via Blob ---
+      var workletCode = buildWorkletCode();
+      var blob = new Blob([workletCode], {type:'application/javascript'});
+      var url = URL.createObjectURL(blob);
+
+      ctx.audioWorklet.addModule(url).then(function(){
+        addTestResult(true,'Worklet module loaded');
+        node = new AudioWorkletNode(ctx, 'tb303-processor', {
+          numberOfInputs:0, numberOfOutputs:1, outputChannelCount:[1],
+          parameterData: { cutoff:0.45, resonance:0.35, envMod:0.55, decay:0.5, tune:0, wave:0, amp:0.9, slide:0.2, accentAmt:0.6, drone:0 }
+        });
+        analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.8;
+        node.connect(analyser); analyser.connect(ctx.destination);
+        node.onprocessorerror = function(){ errorEl.textContent = 'Processor error — check console'; addTestResult(false,'Processor error'); };
+
+        // UI → params (ES5)
+        function bindParam(id,name){
+          var el=$(id);
+          function update(){ node.parameters.get(name).setTargetAtTime(parseFloat(el.value), ctx.currentTime, 0.015); }
+          el.addEventListener('input', update); update();
+        }
+        bindParam('#cutoff','cutoff');
+        bindParam('#res','resonance');
+        bindParam('#env','envMod');
+        bindParam('#decay','decay');
+        bindParam('#tune','tune');
+        bindParam('#wave','wave');
+        bindParam('#amp','amp');
+        bindParam('#slide','slide');
+        bindParam('#accentAmt','accentAmt');
+        var droneEl=$('#drone');
+        if(droneEl){
+          function updDrone(){ node.parameters.get('drone').setTargetAtTime(droneEl.checked?1:0, ctx.currentTime, 0.01); }
+          droneEl.addEventListener('change', updDrone); updDrone();
+        }
+
+        var noteEl=$('#note'); var gateEl=$('#gate'); var accentEl=$('#accent');
+        var autoTrigEl=$('#autoTrig'); var trigRateEl=$('#trigRate'); var retrigTimer=null;
+        function scheduleRetrig(){
+          if(retrigTimer){ clearInterval(retrigTimer); retrigTimer=null; }
+          if(!autoTrigEl || !autoTrigEl.checked) return;
+          if(playing) return; // don't fight the sequencer
+          var rate = 8;
+          if(trigRateEl && trigRateEl.value){ rate = parseInt(trigRateEl.value,10)||8; }
+          rate = Math.max(1, Math.min(16, rate));
+          var interval = 1000 / rate;
+          retrigTimer = setInterval(function(){
+            var f = midiToHz(parseInt(noteEl.value,10));
+            node.port.postMessage({ type:'note', freq:f, gate:0 });
+            setTimeout(function(){ node.port.postMessage({ type:'note', freq:f, gate:1, accent: ((accentEl && accentEl.checked)?1:0) }); }, 10);
+            setTimeout(function(){ node.port.postMessage({ type:'note', freq:f, gate:(gateEl && gateEl.checked)?1:0 }); }, 40);
+          }, interval);
+          if(diagEl){ diagEl.textContent = 'Self-test: AudioWorklet loaded ✔ | Auto retrig '+rate+' Hz'; }
+        }
+        if(autoTrigEl){ autoTrigEl.addEventListener('change', scheduleRetrig); }
+        if(trigRateEl){ trigRateEl.addEventListener('input', scheduleRetrig); }
+        var kbGate = false, kbAccent = false;
+        function sendNote(){
+          var gate = (kbGate || gateEl.checked) ? 1 : 0;
+          var accent = ((accentEl && accentEl.checked) || kbAccent) ? 1 : 0;
+          node.port.postMessage({ type:'note', freq: midiToHz(parseInt(noteEl.value,10)), gate: gate, accent: accent });
+        }
+        noteEl.addEventListener('input', sendNote); gateEl.addEventListener('change', sendNote);
+        sendNote();
+        scheduleRetrig();
+
+        // Keyboard play (ES5)
+        if(!kbHandlersBound){
+          var keyMap = { 'z':0,'s':1,'x':2,'d':3,'c':4,'v':5,'g':6,'b':7,'h':8,'n':9,'j':10,'m':11,',':12 };
+          var pressed = [];
+          var baseMidi = 48; // C3
+          function applyMidi(m){ var v=Math.max(36, Math.min(84, m)); noteEl.value=String(v); }
+          document.addEventListener('keydown', function(e){
+            var k=(e.key||'').toLowerCase();
+            if (e.repeat) return;
+            if (k === ' ') { e.preventDefault(); kbGate = true; sendNote(); return; }
+            if (k === 'shift') { kbAccent = true; sendNote(); return; }
+            if (k === 'arrowup') { applyMidi(parseInt(noteEl.value,10) + 1); sendNote(); return; }
+            if (k === 'arrowdown') { applyMidi(parseInt(noteEl.value,10) - 1); sendNote(); return; }
+            if (k === 'r') { node.port.postMessage({ type:'note', freq: midiToHz(parseInt(noteEl.value,10)), gate: 0 }); setTimeout(function(){ sendNote(); }, 0); return; }
+            if (keyMap.hasOwnProperty(k)) { e.preventDefault(); pressed.push(k); applyMidi(baseMidi + keyMap[k]); kbGate = true; sendNote(); }
+          });
+          document.addEventListener('keyup', function(e){
+            var k=(e.key||'').toLowerCase();
+            if (k === ' ') { kbGate = false; sendNote(); return; }
+            if (k === 'shift') { kbAccent = false; sendNote(); return; }
+            if (keyMap.hasOwnProperty(k)) {
+              for(var i=pressed.length-1;i>=0;i--){ if(pressed[i]===k){ pressed.splice(i,1); break; } }
+              if (pressed.length === 0) { kbGate = false; sendNote(); }
+              else {
+                var last = pressed[pressed.length-1];
+                applyMidi(baseMidi + keyMap[last]);
+                kbGate = true; sendNote();
+              }
+            }
+          });
+          kbHandlersBound = true;
+        }
+
+        status.textContent='Ready — press keys, tweak knobs, or use the sequencer.';
+        logDiag('Self-test: AudioWorklet loaded ✔ | SR '+ctx.sampleRate+' Hz');
+
+        // Simple RMS meter to confirm audio
+        (function meter(){
+          try{
+            var buf=new Uint8Array(analyser.fftSize);
+            analyser.getByteTimeDomainData(buf);
+            var sum=0; for(var i=0;i<buf.length;i++){ var v=(buf[i]-128)/128; sum+=v*v; }
+            var rms=Math.sqrt(sum/buf.length);
+            status.textContent='RMS '+rms.toFixed(3)+' — '+(playing?'SEQ':'MAN');
+          }catch(e){}
+          requestAnimationFrame(meter);
+        })();
+
+        // ===== Simple 16-step sequencer =====
+        var seqRoot = document.getElementById('seq');
+        if(seqRoot) seqRoot.innerHTML = '';
+        var steps = 16;
+        var pattern = { gate:[], accent:[], slide:[], pitch:[] };
+        for(var i=0;i<steps;i++){ pattern.gate[i]=false; pattern.accent[i]=false; pattern.slide[i]=false; pattern.pitch[i]=0; }
+        var seed = {
+          gate:[1,0,1,1, 0,1,1,0, 1,0,1,1, 0,1,1,0],
+          accent:[0,0,1,0, 0,1,0,0, 0,0,1,0, 0,1,0,0],
+          slide:[0,0,1,0, 0,1,0,0, 0,0,1,0, 0,1,0,0],
+          pitch:[0,0,2,3, 0,5,7,0, 7,0,5,3, 0,2,0,0]
+        };
+        function copySeed(key){ for(var i2=0;i2<steps;i2++){ pattern[key][i2]= !!seed[key][i2]; } }
+        copySeed('gate'); copySeed('accent'); copySeed('slide'); for(var i3=0;i3<steps;i3++){ pattern.pitch[i3]=seed.pitch[i3]; }
+
+        // header
+        var headerFrag = document.createDocumentFragment();
+        var h0 = document.createElement('div'); h0.className='hdr'; headerFrag.appendChild(h0);
+        for(var c=0;c<steps;c++){ var h=document.createElement('div'); h.className='hdr'; h.textContent=String(c+1); headerFrag.appendChild(h); }
+        seqRoot.appendChild(headerFrag);
+
+        function addRow(label, key, kind){
+          var frag = document.createDocumentFragment();
+          var lab = document.createElement('div'); lab.className='rowlab'; lab.textContent=label; frag.appendChild(lab);
+          for(var j=0;j<steps;j++){
+            var cell = document.createElement('div'); cell.className='cell'; cell.setAttribute('data-step', String(j));
+            if(kind==='chk'){
+              var cb = document.createElement('input'); cb.type='checkbox'; cb.checked=!!pattern[key][j];
+              (function(ix,checkbox){ checkbox.addEventListener('change', function(){ pattern[key][ix]=checkbox.checked; }); })(j, cb);
+              cell.appendChild(cb);
+            }else{
+              var sel = document.createElement('select');
+              for(var s=-12;s<=12;s++){
+                var opt=document.createElement('option'); opt.value=String(s); opt.textContent=(s>=0?'+':'')+s;
+                if(s===pattern.pitch[j]) opt.selected=true; sel.appendChild(opt);
+              }
+              (function(ix,select){ select.addEventListener('change', function(){ pattern.pitch[ix]=parseInt(select.value,10); }); })(j, sel);
+              cell.appendChild(sel);
+            }
+            frag.appendChild(cell);
+          }
+          seqRoot.appendChild(frag);
+        }
+
+        addRow('Gate','gate','chk');
+        addRow('Accent','accent','chk');
+        addRow('Slide','slide','chk');
+        addRow('Pitch','pitch','sel');
+
+        // transport
+        var bpmEl = document.getElementById('bpm');
+        var playBtn = document.getElementById('play');
+        var stopBtn = document.getElementById('stop');
+        var gatePctEl = document.getElementById('gatePct');
+        var swingEl = document.getElementById('swing');
+        var stepIdx=0, timerId=null;
+        function highlight(ix){
+          var ph = seqRoot.querySelectorAll('.playhead');
+          for(var k=0;k<ph.length;k++){ ph[k].classList.remove('playhead'); }
+          if(ix>=0){
+            var nodes = seqRoot.querySelectorAll('[data-step="'+ix+'"]');
+            for(var n=0;n<nodes.length;n++){ nodes[n].classList.add('playhead'); }
+          }
+        }
+        function baseStepMs(){ return (60000/parseInt(bpmEl.value,10))/4; }
+        function swingOffset(ix){ var s = (parseInt(swingEl.value,10)||0)/100; var b = baseStepMs(); return (ix%2===1) ? (b*0.5*s) : 0; }
+        function stepDurMs(){ return baseStepMs(); }
+        function gateLenMs(){ var pct = parseInt(gatePctEl.value,10)||66; return stepDurMs()*(pct/100); }
+        function freqFor(ix){ var midi = parseInt(noteEl.value,10) + (pattern.pitch[ix]|0); return midiToHz(midi); }
+        function doStep(){
+          var i4=stepIdx;
+          highlight(i4);
+          var g=!!pattern.gate[i4];
+          var a=!!pattern.accent[i4];
+          var sflag=!!pattern.slide[i4];
+          var next = (i4+1)%steps;
+          var nextGate = !!pattern.gate[next];
+          var f=freqFor(i4);
+          node.port.postMessage({type:'note', freq:f, gate:g?1:0, accent:a?1:0});
+          var base = stepDurMs();
+          var delta = base + (swingOffset(next) - swingOffset(i4));
+          if(g && !(sflag && nextGate)){
+            var hold = Math.max(10, Math.min(gateLenMs(), delta-4));
+            setTimeout(function(){ node.port.postMessage({type:'note', freq:f, gate:0, accent:a?1:0}); }, hold);
+          }
+          stepIdx=next;
+          timerId=setTimeout(doStep, Math.max(0, delta));
+        }
+        playBtn.addEventListener('click', function(){ if(playing) return; playing=true; if(retrigTimer){ clearInterval(retrigTimer); retrigTimer=null; } stepIdx=0; doStep(); });
+        stopBtn.addEventListener('click', function(){ playing=false; if(timerId) clearTimeout(timerId); node.port.postMessage({type:'note', gate:0, freq: midiToHz(parseInt(noteEl.value,10))}); highlight(-1); scheduleRetrig(); });
+
+        // Minimal self-tests (runtime):
+        try { if (!node.parameters.get('cutoff')) throw new Error('Param map failed'); addTestResult(true,'Parameters mapped'); }
+        catch (e) { addTestResult(false,'Parameters map failed: '+e.message); }
+      }).catch(function(err){
+        errorEl.textContent = err && err.message ? err.message : String(err);
+        addTestResult(false,'addModule failed: '+(err && err.message ? err.message : String(err)));
+      });
+
+    }catch(err){
+      console.error(err); errorEl.textContent = err.message || String(err);
+      addTestResult(false,'Boot error: '+(err.message||String(err)));
+    }
+  }
+
+  // Self-test harness
+  function runSelfTests(){
+    document.getElementById('testList').innerHTML='';
+    addTestResult(!!window.AudioContext, 'AudioContext exists');
+    addTestResult(!!window.AudioWorkletNode, 'AudioWorkletNode supported');
+    // Worklet string sanity (guards against comma/quote mistakes)
+    try { var s=buildWorkletCode(); addTestResult(s.indexOf('registerProcessor')>0, 'Worklet string built'); }
+    catch(e){ addTestResult(false,'Worklet string build failed: '+e.message); }
+    if(!node){ addTestResult(false,'Node not created yet (click Start Audio)'); return; }
+    // New controls present
+    addTestResult(!!document.getElementById('gatePct'), 'Gate% control present');
+    addTestResult(!!document.getElementById('swing'), 'Swing control present');
+    // Sequencer grid should have exactly 4 labeled rows
+    var rowlabs = document.querySelectorAll('#seq .rowlab');
+    addTestResult(rowlabs.length === 4, 'Sequencer drew 4 rows (found '+rowlabs.length+')');
+
+    // Drone-on RMS test
+    var droneEl=$('#drone');
+    var prev = droneEl && droneEl.checked;
+    if(droneEl) droneEl.checked = true;
+    node.parameters.get('drone').setValueAtTime(1, ctx.currentTime);
+
+    var start = performance.now();
+    var passed = false;
+    function sample(){
+      var buf=new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(buf);
+      var sum=0; for(var i=0;i<buf.length;i++){ var v=(buf[i]-128)/128; sum+=v*v; }
+      var rms=Math.sqrt(sum/buf.length);
+      if(rms>0.01) passed = true;
+      if(performance.now()-start>800){
+        addTestResult(passed, 'RMS > 0.01 with Drone ON');
+        if(droneEl){ droneEl.checked = prev; node.parameters.get('drone').setTargetAtTime(prev?1:0, ctx.currentTime, 0.01); }
+      } else { requestAnimationFrame(sample); }
+    }
+    requestAnimationFrame(sample);
+  }
+
+  document.getElementById('start').addEventListener('click', function(){ this.disabled = true; boot(); });
+  document.getElementById('panic').addEventListener('click', function(){ try{ if(node) node.disconnect(); }catch(e){} try{ if(ctx) ctx.close(); }catch(e){} document.getElementById('start').disabled=false; status.textContent=''; });
+  document.getElementById('runTests').addEventListener('click', runSelfTests);
+})();
+</script>
+</body>
+</html>

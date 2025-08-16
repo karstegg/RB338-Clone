@@ -1,0 +1,10 @@
+{
+  "name": "rb338",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Rebirth RB-338 style monosynth in the browser with step sequencer",
+  "scripts": {
+    "start": "node scripts/serve.js"
+  },
+  "license": "MIT"
+}
